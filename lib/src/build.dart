@@ -186,5 +186,47 @@ Future<Map<String, String>> _windowsToolchainEnvironment() async {
     // through this override and treated as 2022, which they are compatible
     // with for building.
     'vs2022_install': vs,
+    // Consumed by our patch to build/toolchain/win/setup_toolchain.py: newer
+    // Dart revisions pin a Windows SDK (e.g. 10.0.28000.0) that CI runners
+    // do not have, so build with the newest one installed instead.
+    'XGS_WINDOWS_SDK_VERSION': _windowsSdkVersion(),
   };
+}
+
+String _windowsSdkVersion() {
+  final pinned = Platform.environment['XGS_WINDOWS_SDK_VERSION'];
+  if (pinned != null && pinned.isNotEmpty) return pinned;
+  final kits =
+      Platform.environment['WINDOWSSDKDIR'] ??
+      r'C:\Program Files (x86)\Windows Kits\10';
+  final version = newestWindowsSdkVersion(kits);
+  if (version == null) throw StateError('no Windows 10+ SDK found in $kits');
+  log('using Windows SDK $version');
+  return version;
+}
+
+/// The newest SDK version under [kitsDir] (a "Windows Kits\10" directory)
+/// that has both the um headers and libraries, or null if there is none.
+String? newestWindowsSdkVersion(String kitsDir) {
+  final include = Directory(p.join(kitsDir, 'Include'));
+  if (!include.existsSync()) return null;
+  final versions =
+      [
+        for (final entry in include.listSync().whereType<Directory>())
+          if (RegExp(r'^10\.\d+\.\d+\.\d+$').hasMatch(p.basename(entry.path)))
+            p.basename(entry.path),
+      ].where((v) {
+        return Directory(p.join(kitsDir, 'Include', v, 'um')).existsSync() &&
+            Directory(p.join(kitsDir, 'Lib', v, 'um')).existsSync();
+      }).toList();
+  if (versions.isEmpty) return null;
+  List<int> parts(String v) => v.split('.').map(int.parse).toList();
+  versions.sort((a, b) {
+    final x = parts(a), y = parts(b);
+    for (var i = 0; i < 4; i++) {
+      if (x[i] != y[i]) return x[i].compareTo(y[i]);
+    }
+    return 0;
+  });
+  return versions.last;
 }

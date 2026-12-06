@@ -15,3 +15,17 @@ index ee033b3..6dfdc07 100644
    if (os.path.isdir(os.path.dirname(target)) and
        (not os.path.isfile(target) or
         abs(os.stat(target).st_mtime - os.stat(source).st_mtime) >= 0.01)):
+diff --git a/build/toolchain/win/setup_toolchain.py b/build/toolchain/win/setup_toolchain.py
+--- a/build/toolchain/win/setup_toolchain.py
++++ b/build/toolchain/win/setup_toolchain.py
+@@ -196,6 +196,9 @@
+     # Explicitly specifying the SDK version to build with to avoid accidentally
+     # building with a new and untested SDK. This should stay in sync with the
+     # packaged toolchain in build/vs_toolchain.py.
+-    args.append(SDK_VERSION)
++    # xcross_gen_snapshot: build with the Windows SDK the host has (set by
++    # lib/src/build.dart), since newer Dart pins SDKs that CI runners lack.
++    # gen_snapshot uses no API newer than the installed SDK provides.
++    args.append(os.environ.get('XGS_WINDOWS_SDK_VERSION') or SDK_VERSION)
+     variables = _LoadEnvFromBat(args)
+   return _ExtractImportantEnvironment(variables)
