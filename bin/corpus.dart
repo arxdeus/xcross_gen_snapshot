@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
-import 'package:path/path.dart' as p;
 import 'package:xcross_gen_snapshot/xcross_gen_snapshot.dart';
 
 const usage =
@@ -21,7 +20,8 @@ Future<void> main(List<String> args) async {
     )
     ..addOption(
       'flutter-root',
-      help: 'Flutter checkout providing examples/api (default: FLUTTER_ROOT)',
+      help:
+          'Flutter checkout providing the API samples (default: FLUTTER_ROOT)',
     )
     ..addOption(
       'stress-generated',
@@ -61,7 +61,7 @@ Future<void> main(List<String> args) async {
     exit(64);
   }
   final count = writeSamplesApp(
-    samplesLib: Directory(p.join(root, 'examples', 'api', 'lib')),
+    samplesLib: apiSamplesLib(root),
     app: Directory(samplesApp!),
   );
   log('wrote $count API sample libraries into $samplesApp');

@@ -86,4 +86,28 @@ void main() {
       );
     }
   });
+
+  group('apiSamplesLib', () {
+    late Directory root;
+    setUp(() => root = Directory.systemTemp.createTempSync('xgs_samples'));
+    tearDown(() => root.deleteSync(recursive: true));
+
+    Directory make(List<String> parts) =>
+        Directory(p.joinAll([root.path, ...parts]))
+          ..createSync(recursive: true);
+
+    test('finds packages/flutter/examples/api/lib (Flutter 3.50+)', () {
+      final lib = make(['packages', 'flutter', 'examples', 'api', 'lib']);
+      expect(apiSamplesLib(root.path).path, lib.path);
+    });
+
+    test('falls back to examples/api/lib (before Flutter 3.50)', () {
+      final lib = make(['examples', 'api', 'lib']);
+      expect(apiSamplesLib(root.path).path, lib.path);
+    });
+
+    test('throws when the checkout has no API samples', () {
+      expect(() => apiSamplesLib(root.path), throwsStateError);
+    });
+  });
 }

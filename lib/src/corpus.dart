@@ -13,13 +13,30 @@ const corpusApps = [defaultApp, apiSamplesApp, 'stress', 'pub_heavy'];
 /// the App sha256 of exactly this app.
 const defaultApp = 'ref_app';
 
-/// The app built from Flutter's `examples/api` samples.
+/// The app built from Flutter's API samples (`examples/api`).
 const apiSamplesApp = 'api_samples';
 
 final _mainDeclaration = RegExp(
   r'^(?:void|Future<void>)\s+main\s*\(\s*\)',
   multiLine: true,
 );
+
+/// Flutter's API samples `lib` directory in the checkout at [flutterRoot]:
+/// `packages/flutter/examples/api/lib` since Flutter 3.50, `examples/api/lib`
+/// before. Throws when neither exists.
+Directory apiSamplesLib(String flutterRoot) {
+  final candidates = [
+    p.join(flutterRoot, 'packages', 'flutter', 'examples', 'api', 'lib'),
+    p.join(flutterRoot, 'examples', 'api', 'lib'),
+  ];
+  for (final path in candidates) {
+    final dir = Directory(path);
+    if (dir.existsSync()) return dir;
+  }
+  throw StateError(
+    'no Flutter API samples in $flutterRoot (looked in ${candidates.join(', ')})',
+  );
+}
 
 /// Sample libraries (posix paths relative to [lib]) of Flutter's
 /// `examples/api/lib` that declare a top-level `main()`, sorted.
