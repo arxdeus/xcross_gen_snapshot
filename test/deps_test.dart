@@ -117,6 +117,14 @@ deps = {
         linux['sysroot'],
         startsWith('fuchsia/third_party/sysroot/linux@'),
       );
+      expect(
+        linux['sysroot:focal'],
+        startsWith('fuchsia/third_party/sysroot/focal@'),
+      );
+      expect(Pins.fromDeps(deps, Host.linuxX64).sysroots.map((t) => t.dest), [
+        'buildtools/sysroot/focal',
+        'buildtools/sysroot/linux',
+      ]);
     });
 
     test('missing entries throw', () {
@@ -129,6 +137,56 @@ deps = {
         throwsA(isA<DepsException>()),
       );
     });
+  });
+
+  group('Dart SDK DEPS (00891b1a, Dart 3.14)', () {
+    final deps = DartDeps.parse(fixture('dart_DEPS_00891b1a'));
+
+    test('deploys the jammy sysroot GN reads for arm64', () {
+      for (final host in [Host.linuxArm64, Host.linuxX64]) {
+        final sysroots = Pins.fromDeps(deps, host).sysroots;
+        expect(sysroots.map((t) => t.dest), [
+          'buildtools/sysroot/jammy',
+          'buildtools/sysroot/linux',
+        ]);
+        expect(sysroots.map((t) => t.stamp), everyElement('sysroot'));
+        expect(
+          sysroots.first.version,
+          'git_revision:1d35e3be9be587ed0de81ea4208be7cc01a7748c',
+        );
+      }
+      final described = Pins.fromDeps(deps, Host.linuxArm64).describe();
+      expect(
+        described['sysroot'],
+        startsWith('fuchsia/third_party/sysroot/linux@'),
+      );
+      expect(
+        described['sysroot:jammy'],
+        startsWith('fuchsia/third_party/sysroot/jammy@'),
+      );
+      expect(Pins.fromDeps(deps, Host.windowsX64).sysroots, isEmpty);
+    });
+  });
+
+  test('linuxCipdDepsUnder filters on host_os conditions', () {
+    final deps = DartDeps.parse('''
+vars = {"dart_root": "sdk"}
+deps = {
+  "sdk/buildtools/sysroot/a": {"packages": [{"package": "p/a", "version": "1"}],
+    "condition": "host_os == linux", "dep_type": "cipd"},
+  "sdk/buildtools/sysroot/b": {"packages": [{"package": "p/b", "version": "1"}],
+    "condition": "host_os == mac", "dep_type": "cipd"},
+  "sdk/buildtools/sysroot/c": {"packages": [{"package": "p/c", "version": "1"}],
+    "dep_type": "cipd"},
+  "sdk/buildtools/sysroot/d/e": {"packages": [{"package": "p/e", "version": "1"}],
+    "dep_type": "cipd"},
+  "sdk/buildtools/sysroot/g": "https://x/g.git@1",
+}
+''');
+    expect(
+      deps.linuxCipdDepsUnder('buildtools/sysroot').map((d) => d.package),
+      ['p/a', 'p/c'],
+    );
   });
 
   test('Flutter DEPS dart_revision', () {

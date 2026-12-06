@@ -51,7 +51,7 @@ dart_xcross_target_os_ios = true
 ```
 - release: `is_product = true`, `is_release = false`, `dart_runtime_mode = "release"`
 - profile: `is_product = false`, `is_release = true`, `dart_runtime_mode = "profile"`
-- Linux: `dart_sysroot = "debian"` (CIPD fuchsia/third_party/sysroot/linux, glibc 2.17 floor, portable binary).
+- Linux: `dart_sysroot = "debian"`. build/config/sysroot.gni maps it per target CPU: up to Dart 3.13 `linux` (glibc 2.17 floor) except riscv64 `focal`; since Dart 3.14 x64 stays on `linux` but arm64 uses `jammy` (glibc 2.34 floor on the linux-arm64 binary). build/config/compiler/BUILD.gn reads `//buildtools/sysroot/<name>/.versions/sysroot.cipd_version` (JSON, `instance_id`) for the chosen one.
 - Build target: `gen_snapshot` (ninja -C out/<dir> gen_snapshot). On a mac host the host-toolchain target is `clang_arm64/gen_snapshot` (not needed for this repo).
 - `dart_version_git_info = true` needs a git checkout with HEAD at the Dart revision (tools/make_version.py calls git for the short hash/timestamp; they land in the version string). A sparse shallow git fetch satisfies it.
 
@@ -68,7 +68,7 @@ dart_xcross_target_os_ios = true
   - clang: fuchsia/third_party/clang/{linux-amd64,linux-arm64,windows-amd64} @ clang_version from DEPS -> buildtools/<host>-<cpu>/clang (Dart's GN reads buildtools/<host>/clang/.versions/clang.cipd_version JSON {"package_name","instance_id"}; write it).
   - gn: gn/gn/{linux-amd64,linux-arm64,windows-amd64} @ gn_version (no windows-arm64 package: use windows-amd64 under emulation).
   - ninja: infra/3pp/tools/ninja/<platform> @ ninja_tag.
-  - sysroot (Linux): fuchsia/third_party/sysroot/linux @ DEPS version -> buildtools/sysroot/linux (+ .versions/sysroot.cipd_version JSON).
+  - sysroots (Linux): every `buildtools/sysroot/<name>` CIPD dep DEPS syncs on a Linux host (linux+focal, or linux+jammy) -> buildtools/sysroot/<name> (+ .versions/sysroot.cipd_version JSON each).
 - Windows (implemented in lib/src/build.dart, verified in CI on windows-2022 and windows-11-arm):
   - Toolchain: clang-cl/lld-link from CIPD `fuchsia/third_party/clang/windows-amd64` at `buildtools/win-x64/clang` (GN's default `clang_base_path`, also on arm64 hosts where it runs under x64 emulation; there is no windows-arm64 clang package). gn: `gn/gn/windows-amd64` (no arm64 package; emulated). ninja: `infra/3pp/tools/ninja/windows-<amd64|arm64>` (native).
   - Headers/libs from the installed Visual Studio + the newest installed Windows SDK (runners: 10.0.26100.0) via `build/toolchain/win/setup_toolchain.py` (vcvarsall). Env: `DEPOT_TOOLS_WIN_TOOLCHAIN=0`, `GYP_MSVS_OVERRIDE_PATH=<vswhere -latest installationPath>`, `vs2022_install=<same>` (vs_toolchain.py only knows VS 2017-2022 by year; windows-11-arm ships VS 2026 at `...\Microsoft Visual Studio\18\Enterprise`). Dart 3.14+ pins SDK 10.0.28000.0 in setup_toolchain.py, which runners lack: `patches/windows_host.patch` makes it pass `XGS_WINDOWS_SDK_VERSION` (set by `lib/src/build.dart` to the newest `Windows Kits\10` version with `Include\<v>\um` and `Lib\<v>\um`, overridable from the environment) to vcvarsall instead. The output is checked byte-identical against Flutter's gen_snapshot, so SDK headers cannot silently change it.

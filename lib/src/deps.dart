@@ -80,6 +80,36 @@ class DartDeps {
     );
   }
 
+  /// Every CIPD dependency directly under [dir] (relative to the SDK root)
+  /// that gclient would sync on a Linux host, sorted by path.
+  ///
+  /// Used for the Linux sysroots: which ones Dart's GN reads (`linux`,
+  /// `focal`, `jammy`, ...) depends on the revision and target CPU, so all
+  /// of them are deployed.
+  List<CipdDep> linuxCipdDepsUnder(String dir) {
+    final prefix = '$_root/$dir/';
+    final paths = <String>[];
+    for (final MapEntry(:key, :value) in _deps.entries) {
+      if (!key.startsWith(prefix) ||
+          key.substring(prefix.length).contains('/')) {
+        continue;
+      }
+      if (value is! Map<String, Object?> || value['dep_type'] != 'cipd') {
+        continue;
+      }
+      final condition = value['condition'];
+      if (condition is String &&
+          !RegExp(
+            r'^\(?\s*host_os\s*==\s*"?linux"?\s*\)?$',
+          ).hasMatch(condition.trim())) {
+        continue;
+      }
+      paths.add(key.substring(_root.length + 1));
+    }
+    paths.sort();
+    return [for (final path in paths) cipdDep(path)];
+  }
+
   /// The single CIPD package deployed at [path] (relative to the SDK root).
   CipdDep cipdDep(String path) {
     final value = _dep(path);

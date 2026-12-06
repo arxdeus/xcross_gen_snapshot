@@ -64,7 +64,7 @@ class Pins {
     this.clang,
     this.gn,
     this.ninja,
-    this.sysroot,
+    this.sysroots,
     this.gitDeps,
   );
 
@@ -77,9 +77,18 @@ class Pins {
     final clang = deps.cipdDep(clangPath);
     final gn = deps.cipdDep(host.isWindows ? 'buildtools/win' : 'buildtools');
     final ninja = deps.cipdDep('buildtools/ninja');
-    final sysroot = host.isWindows
-        ? null
-        : deps.cipdDep('buildtools/sysroot/linux');
+    // Dart's GN picks the sysroot per revision and target CPU (e.g. `linux`
+    // for x64 and `jammy` for arm64 since Dart 3.14, `focal` for riscv64
+    // before) and reads its `.versions/sysroot.cipd_version` stamp, so every
+    // Linux sysroot DEPS pins is deployed.
+    final sysroots = host.isWindows
+        ? const <CipdDep>[]
+        : deps.linuxCipdDepsUnder('buildtools/sysroot');
+    if (!host.isWindows && sysroots.isEmpty) {
+      throw DepsException(
+        'DEPS pins no Linux sysroot under buildtools/sysroot',
+      );
+    }
     return Pins._(
       deps,
       PinnedTool('clang', clang.package, clang.version, host.clangDir),
@@ -95,14 +104,10 @@ class Pins {
         ninja.version,
         'buildtools/ninja',
       ),
-      sysroot == null
-          ? null
-          : PinnedTool(
-              'sysroot',
-              sysroot.package,
-              sysroot.version,
-              'buildtools/sysroot/linux',
-            ),
+      [
+        for (final s in sysroots)
+          PinnedTool('sysroot', s.package, s.version, s.path),
+      ],
       [for (final path in gitDepPaths) deps.gitDep(path)],
     );
   }
@@ -111,14 +116,14 @@ class Pins {
   final PinnedTool clang;
   final PinnedTool gn;
   final PinnedTool ninja;
-  final PinnedTool? sysroot;
+  final List<PinnedTool> sysroots;
   final List<GitDep> gitDeps;
 
-  List<PinnedTool> get tools => [clang, gn, ninja, ?sysroot];
+  List<PinnedTool> get tools => [clang, gn, ninja, ...sysroots];
 
   /// Stable description used as a cache key.
   Map<String, String> describe() => {
-    for (final t in tools) t.stamp: '${t.package}@${t.version}',
+    for (final t in tools) t.key: '${t.package}@${t.version}',
     for (final d in gitDeps) d.path: d.revision,
   };
 }
@@ -131,6 +136,12 @@ class PinnedTool {
   final String package;
   final String version;
   final String dest;
+
+  /// Cache-key name: the stamp name, plus the directory for sysroots other
+  /// than the historical `buildtools/sysroot/linux` (keeps old keys stable).
+  String get key => stamp == 'sysroot' && dest != 'buildtools/sysroot/linux'
+      ? '$stamp:${p.basename(dest)}'
+      : stamp;
 }
 
 /// A prepared Dart SDK tree, ready for `gn gen`.
