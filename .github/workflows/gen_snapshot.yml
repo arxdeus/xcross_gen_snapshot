@@ -89,11 +89,12 @@ jobs:
           dart run xcross_gen_snapshot:resolve --flutter "$FLUTTER_VERSION" \
             --github-output "$GITHUB_OUTPUT" | tee resolve.json
 
+  # Share one ARM64 macOS runner and Flutter SDK for both reference sets.
   reference:
     needs: resolve
     if: needs.resolve.outputs.build == 'true'
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       FLUTTER_VERSION: ${{ needs.resolve.outputs.flutter }}
       ENGINE: ${{ needs.resolve.outputs.engine }}
@@ -147,39 +148,8 @@ jobs:
           name: reference
           path: reference/
           retention-days: 30
+          if-no-files-found: error
 
-  corpus:
-    needs: resolve
-    if: needs.resolve.outputs.build == 'true'
-    runs-on: macos-15
-    timeout-minutes: 120
-    env:
-      FLUTTER_VERSION: ${{ needs.resolve.outputs.flutter }}
-      ENGINE: ${{ needs.resolve.outputs.engine }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: dart-lang/setup-dart@65eb853c7ba17dde3be364c3d2858773e7144260 # v1.7.2
-        with:
-          sdk: ${{ env.DART_VERSION }}
-      - run: dart pub get --enforce-lockfile
-      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
-        run: |
-          for _ in 1 2 3; do
-            git clone --depth 1 -b "$FLUTTER_VERSION" \
-              https://github.com/flutter/flutter "$RUNNER_TEMP/flutter" && break
-            rm -rf "$RUNNER_TEMP/flutter"; sleep 20
-          done
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          actual=$(cat "$RUNNER_TEMP/flutter/bin/internal/engine.version")
-          if [ "$actual" != "$ENGINE" ]; then
-            echo "::error::engine.version is $actual, expected $ENGINE"; exit 1
-          fi
-      - name: Precache iOS artifacts
-        run: |
-          flutter config --no-analytics
-          for _ in 1 2 3; do flutter precache --ios && break; sleep 20; done
       # docs/CORPUS.md: apps that reach host-dependent compiler behavior the
       # default app does not.
       - name: Build the corpus with the official toolchain
@@ -268,7 +238,7 @@ jobs:
           compression-level: 0
 
   verify:
-    needs: [resolve, reference, corpus, build]
+    needs: [resolve, reference, build]
     strategy:
       fail-fast: false
       matrix:
